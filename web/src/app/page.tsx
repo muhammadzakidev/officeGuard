@@ -26,37 +26,37 @@ const FEATURES = [
     icon: FiAlertTriangle,
     accent: "text-red-400 bg-red-500/10 border-red-500/20",
     title: "Unknown Account RED ALERT",
-    desc: "Whitelisted accounts se match na honay wala har bank, IBAN, JazzCash, Easypaisa ya Raast number 1 minute ke andar pakda jata hai.",
+    desc: "Any bank account, IBAN, JazzCash, Easypaisa, or Raast number not matching your whitelist is flagged within 1 minute.",
   },
   {
     icon: FiCheckCircle,
     accent: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
     title: "OfficeGuard Verify",
-    desc: "Har company ka apna public Customer Checker link — customer payment karne se pehle khud tasdeeq kar sakta hai ke account company ka hai ya nahi.",
+    desc: "Every company gets a public Customer Checker link so customers can verify payment accounts before sending money.",
   },
   {
     icon: FiEyeOff,
     accent: "text-amber-400 bg-amber-500/10 border-amber-500/20",
     title: "Silent & Prevention Modes",
-    desc: "Silent mode mein chup-chaap pakdein, ya Prevention mode mein ajnabi account copy/paste hotay hi agent ko foran warning dikhayein.",
+    desc: "Investigate quietly in Silent mode, or show an instant on-screen warning in Prevention mode the moment an unknown account is copied.",
   },
   {
     icon: FiLock,
     accent: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
     title: "Card, OTP & CNIC Masking",
-    desc: "Screen par card number, OTP ya CNIC aaye to storage se pehle hi redact hota hai. Poora sensitive number kabhi server par save nahi hota.",
+    desc: "Card numbers, OTP codes, and CNICs are automatically redacted before permanent storage. Full sensitive numbers are never stored.",
   },
   {
     icon: FiMonitor,
     accent: "text-red-400 bg-red-500/10 border-red-500/20",
     title: "Customer Leak Pattern Alert",
-    desc: "Customer number copy → WhatsApp open → ajnabi account share karne ki poori sequence par alag high-priority alert.",
+    desc: "Detects high-risk sequences in real time: copying customer data, opening WhatsApp, and sharing an unverified payment account.",
   },
   {
     icon: FiFileText,
     accent: "text-emerald-400 bg-emerald-500/10 border-emerald-500/20",
     title: "One-Click Evidence Pack PDF",
-    desc: "Har alert ke saath company, laptop, timeline aur masked screenshots ka ready-to-share PDF saboot, signed link aur audit log ke saath.",
+    desc: "Generate a complete PDF incident bundle with company, laptop, timeline, and masked screenshots — backed by signed links and audit logs.",
   },
 ];
 
@@ -65,7 +65,7 @@ const PLANS = [
     name: "Starter",
     devices: 10,
     badge: "Small Teams",
-    desc: "Chhoti sales, dispatch aur call-center offices ke liye.",
+    desc: "Built for small sales, dispatch, and call-center offices.",
     items: [
       "Up to 10 Windows laptops",
       "Unknown Account + Customer Leak Alerts",
@@ -78,7 +78,7 @@ const PLANS = [
     devices: 25,
     badge: "Most Popular",
     featured: true,
-    desc: "Growing sales teams aur multi-desk operations ke liye.",
+    desc: "Ideal for growing sales teams and multi-desk operations.",
     items: [
       "Up to 25 Windows laptops",
       "Silent & Prevention Modes",
@@ -90,7 +90,7 @@ const PLANS = [
     name: "Scale",
     devices: 40,
     badge: "Multi-Branch",
-    desc: "Multi-shift offices aur high-volume dispatch teams ke liye.",
+    desc: "Designed for multi-shift offices and high-volume dispatch teams.",
     items: [
       "Up to 40 Windows laptops",
       "Pakistan, UAE/Gulf & US (Zelle/CashApp) support",
@@ -184,7 +184,7 @@ export default function HomePage() {
               </div>
 
               <p className="text-xs text-emerald-300/90 font-medium pt-1">
-                Ek bachi hui payment hi poore saal ka kharcha nikaal deti hai.
+                One saved payment pays for an entire year of protection.
               </p>
             </div>
 
@@ -256,7 +256,7 @@ export default function HomePage() {
           <div className="text-center mb-10">
             <h2 className="text-2xl sm:text-3xl font-semibold tracking-tight">How OfficeGuard Works</h2>
             <p className="text-xs sm:text-sm text-slate-400 mt-1.5">
-              Setup har laptop par 10 minute se kam mein mukammal
+              Set up each laptop in under 10 minutes
             </p>
           </div>
 
@@ -265,17 +265,17 @@ export default function HomePage() {
               {
                 step: "01",
                 title: "Whitelist Official Accounts",
-                text: "Apne company ke bank accounts, IBAN, JazzCash, Easypaisa, Raast ya Zelle numbers dashboard mein add karein.",
+                text: "Add your company bank accounts, IBANs, JazzCash, Easypaisa, Raast, or Zelle numbers in the dashboard.",
               },
               {
                 step: "02",
                 title: "Install Lightweight Agent",
-                text: "Sales laptops par one-time connect code se agent register karein. Koi keystroke logging nahi, sirf chat & payment triggers.",
+                text: "Register each sales laptop with a one-time connect code. Zero keystroke logging — only chat and payment triggers.",
               },
               {
                 step: "03",
                 title: "Catch Leaks in < 1 Minute",
-                text: "Koi ajnabi account screen ya clipboard par aate hi instant RED ALERT, masked screenshot aur Evidence Pack PDF tayyar.",
+                text: "The moment an unverified account appears on screen or clipboard, get an instant RED ALERT, masked screenshot, and Evidence Pack PDF.",
               },
             ].map((s) => (
               <div
@@ -297,7 +297,7 @@ export default function HomePage() {
               Built for Zero Blind Spots
             </h2>
             <p className="text-xs sm:text-sm text-slate-400 mt-1.5">
-              Employee monitoring nahi — sirf payment chori rokne ke liye design kiya gaya
+              Not generic employee tracking — purpose-built to stop payment diversion
             </p>
           </div>
 
@@ -327,7 +327,7 @@ export default function HomePage() {
               Per-Device Monthly Plans
             </h2>
             <p className="text-xs sm:text-sm text-slate-400 mt-1.5">
-              Pakistan, UAE/Gulf aur US (Zelle / CashApp / Venmo) sales offices ke liye
+              Built for sales offices across Pakistan, UAE/Gulf, and the US (Zelle / CashApp / Venmo)
             </p>
           </div>
 
