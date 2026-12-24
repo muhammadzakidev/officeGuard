@@ -303,7 +303,7 @@ def run_agent() -> None:
                             f"{server}/api/agent/screenshots/complete",
                             headers=headers,
                             json={"screenshotId": u_data["screenshotId"]},
-                            timeout=10,
+                            timeout=45,
                         )
                         print(f"[agent] screenshot ({trigger}) -> {c_resp.status_code}")
                     else:

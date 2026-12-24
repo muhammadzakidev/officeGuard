@@ -24,7 +24,8 @@ let ocrWorker: Worker | null = null;
 
 async function getOcrWorker(): Promise<Worker> {
   if (!ocrWorker) {
-    ocrWorker = await createWorker("eng");
+    // Vercel serverless par sirf /tmp writable hota hai
+    ocrWorker = await createWorker("eng", 1, { cachePath: "/tmp" });
   }
   return ocrWorker;
 }

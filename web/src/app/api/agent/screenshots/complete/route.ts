@@ -2,8 +2,10 @@ import { z } from "zod";
 import { requireAgent } from "@/lib/agent-auth";
 import { db } from "@/lib/db";
 import { errors, handle, json, readJson } from "@/lib/http";
-import { enqueueOcrJob } from "@/lib/queue";
+import { processScreenshot } from "@/lib/process-screenshot";
 import { enforce, LIMITS } from "@/lib/rate-limit";
+
+export const maxDuration = 60;
 
 const schema = z
   .object({
@@ -24,19 +26,15 @@ export const POST = handle(async (req: Request) => {
       laptopId: laptop.laptopId,
       processingStatus: "PENDING",
     },
-    select: { id: true, trigger: true },
+    select: { id: true },
   });
   if (!shot) throw errors.notFound();
 
-  const highPriority = shot.trigger !== "CHAT_APP";
-  await enqueueOcrJob(
-    {
-      screenshotId: shot.id,
-      companyId: laptop.companyId,
-      laptopId: laptop.laptopId,
-    },
-    highPriority,
-  );
+  // Seedha Vercel serverless ke andar OCR + masking + quarantine delete (alag VPS worker ki zaroorat nahi)
+  const result = await processScreenshot({
+    screenshotId: shot.id,
+    companyId: laptop.companyId,
+  });
 
-  return json({ ok: true, queued: true });
+  return json({ ok: true, ...result });
 });

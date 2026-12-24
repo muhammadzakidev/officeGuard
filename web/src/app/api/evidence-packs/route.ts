@@ -48,6 +48,16 @@ export const POST = handle(async (req: Request) => {
   });
   if (!alert) throw errors.notFound();
 
+  // Reuse existing Evidence Pack for this alert so duplicate clicks don't create duplicates
+  const existing = await db.evidencePack.findFirst({
+    where: { companyId: admin.companyId, alertId: alert.id, storageKey: { not: null } },
+    orderBy: { createdAt: "desc" },
+    select: { id: true },
+  });
+  if (existing) {
+    return json({ id: existing.id, reused: true });
+  }
+
   const pack = await generateEvidencePackPdf({
     companyId: admin.companyId,
     alertId: alert.id,

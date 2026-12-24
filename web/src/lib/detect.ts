@@ -45,8 +45,9 @@ export function luhnValid(digits: string): boolean {
 }
 
 const CARD_RE = /\b(?:\d[ -]?){13,19}\b/g;
-const CNIC_RE = /\b\d{5}-?\d{7}-?\d\b/g;
-const OTP_RE = /\b(?:otp|code|pin|verification)\D{0,15}(\d{4,8})\b/gi;
+const CNIC_RE = /\b\d{5}-\d{7}-\d\b/g;
+// Strict OTP match: sirf "otp", "one-time password", ya "verification code" ke saath 4-8 digits
+const OTP_RE = /\b(?:otp|one[- ]?time(?: pass(?:word|code))?|verification code)\D{0,12}(\d{4,8})\b/gi;
 
 /** Card/CNIC/OTP — ye kabhi store nahi hote, sirf mask. */
 export function findSensitive(text: string): Match<SensitiveKind>[] {
@@ -71,8 +72,24 @@ export function findSensitive(text: string): Match<SensitiveKind>[] {
 
 const IBAN_RE = /\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){2,7}(?:\s?[A-Z0-9]{1,4})?\b/g;
 const PK_MOBILE_RE = /(?:\+92|0092|92|0)[\s-]?3\d{2}[\s-]?\d{7}\b/g;
-const BANK_ACCT_RE = /\b\d(?:[\s-]?\d){9,17}\b/g;
+const BANK_ACCT_RE = /\b\d(?:[\s-]?\d){11,17}\b/g;
 const US_PHONE_RE = /(?:\+1[\s-]?)?\(?\b[2-9]\d{2}\)?[\s.-]?\d{3}[\s.-]?\d{4}\b/g;
+const BANK_CONTEXT_RE = /\b(?:acc(?:ount)?|a\/c|bank|iban|transfer|send|pay|jazzcash|easypaisa|raast|meezan|hbl|ubl|mcb|alfalah|nayapay|sadapay)\b/i;
+
+/** ISO 13616 mod-97 checksum — eliminates fake IBANs (UUIDs, timestamps, random text). */
+function ibanMod97Valid(iban: string): boolean {
+  if (!/^[A-Z]{2}\d{2}[A-Z0-9]{11,30}$/.test(iban)) return false;
+  const rearranged = iban.slice(4) + iban.slice(0, 4);
+  let remainder = 0;
+  for (let i = 0; i < rearranged.length; i++) {
+    const code = rearranged.charCodeAt(i);
+    const chunk = code >= 65 && code <= 90 ? String(code - 55) : rearranged[i];
+    for (let j = 0; j < chunk.length; j++) {
+      remainder = (remainder * 10 + (chunk.charCodeAt(j) - 48)) % 97;
+    }
+  }
+  return remainder === 1;
+}
 
 /** Payment account jaise numbers. Card/CNIC jo pehle mil chuke unhein account nahi samjha jata. */
 export function findAccounts(text: string): Match<AccountKind>[] {
@@ -93,8 +110,8 @@ export function findAccounts(text: string): Match<AccountKind>[] {
   for (const m of upper.matchAll(IBAN_RE)) {
     const n = normalizeAccount(m[0]);
     const digitCount = (n.match(/\d/g) ?? []).length;
-    if (n.length >= 15 && n.length <= 34 && digitCount >= 10) {
-      push("IBAN", m[0], m.index ?? 0, n.startsWith("PK") && n.length === 24 ? 0.95 : 0.75);
+    if (n.length >= 15 && n.length <= 34 && digitCount >= 10 && ibanMod97Valid(n)) {
+      push("IBAN", m[0], m.index ?? 0, n.startsWith("PK") && n.length === 24 ? 0.95 : 0.85);
     }
   }
   for (const m of text.matchAll(PK_MOBILE_RE)) push("PK_MOBILE_WALLET", m[0], m.index ?? 0, 0.85);
@@ -103,8 +120,16 @@ export function findAccounts(text: string): Match<AccountKind>[] {
     if (digits.length === 10 || (digits.length === 11 && digits.startsWith("1"))) push("US_PHONE", m[0], m.index ?? 0, 0.5);
   }
   for (const m of text.matchAll(BANK_ACCT_RE)) {
+    const idx = m.index ?? 0;
     const digits = m[0].replace(/\D/g, "");
-    if (digits.length >= 10 && digits.length <= 18) push("BANK_ACCOUNT", m[0], m.index ?? 0, digits.length >= 13 ? 0.8 : 0.6);
+    // Ignore 13-digit Unix millisecond timestamps (e.g. 1798098479350)
+    if (/^1[6-9]\d{11}$/.test(digits)) continue;
+    // Ignore if part of a UUID or hex string nearby
+    const nearby = text.slice(Math.max(0, idx - 30), idx + m[0].length + 30);
+    if (/[a-f0-9]{8}-[a-f0-9]{4}/i.test(nearby)) continue;
+    if (digits.length >= 12 && digits.length <= 18 && BANK_CONTEXT_RE.test(nearby)) {
+      push("BANK_ACCOUNT", m[0], idx, digits.length >= 14 ? 0.85 : 0.7);
+    }
   }
   return out;
 }

@@ -4,6 +4,7 @@ const nextConfig: NextConfig = {
   /* config options here */
   poweredByHeader: false,
   productionBrowserSourceMaps: false,
+  serverExternalPackages: ["sharp", "tesseract.js"],
   turbopack: {
     rules: {
       "*.css": {
