@@ -1,0 +1,414 @@
+// OfficeGuard v2.2 — data model (PRD section 5)
+// Rules:
+// - Har tenant table mein company_id lazmi.
+// - Poora card/OTP/CNIC kabhi store nahi hota.
+// - Tokens/codes sirf hash; account numbers sirf HMAC + AES-GCM ciphertext + last4.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum AdminRole {
+  SUPER_ADMIN
+  COMPANY_ADMIN
+}
+
+enum CompanyMode {
+  SILENT
+  PREVENTION
+}
+
+enum LaptopStatus {
+  ACTIVE
+  REVOKED
+}
+
+enum AccountType {
+  BANK
+  IBAN
+  JAZZCASH
+  EASYPAISA
+  RAAST
+  ZELLE
+  CASHAPP
+  VENMO
+  OTHER
+}
+
+enum AlertSeverity {
+  INFO
+  WARNING
+  RED
+}
+
+enum AlertType {
+  UNKNOWN_ACCOUNT
+  PAYMENT_SITE
+  CUSTOMER_LEAK
+  SENSITIVE_DATA
+  SESSION_THEFT
+  WHITELIST_CHANGE
+}
+
+enum ScreenshotStatus {
+  PENDING
+  PROCESSED
+  FAILED
+}
+
+enum ScreenshotTrigger {
+  CHAT_APP
+  PAYMENT
+  CLIPBOARD
+  WATCHLIST
+}
+
+enum NotificationStatus {
+  QUEUED
+  SENT
+  FAILED
+}
+
+model Company {
+  id              String      @id @default(uuid()) @db.Uuid
+  name            String      @db.VarChar(120)
+  slug            String      @unique @db.VarChar(64)
+  planDeviceLimit Int         @map("plan_device_limit")
+  planExpiresAt   DateTime    @map("plan_expires_at")
+  mode            CompanyMode @default(SILENT)
+  createdAt       DateTime    @default(now()) @map("created_at")
+
+  admins             Admin[]
+  laptops            Laptop[]
+  connectCodes       ConnectCode[]
+  events             Event[]
+  screenshots        Screenshot[]
+  officialAccounts   OfficialAccount[]
+  detections         Detection[]
+  alerts             Alert[]
+  alertNotifications AlertNotification[]
+  evidencePacks      EvidencePack[]
+  connectedAccounts  ConnectedAccount[]
+  chatMessages       ChatMessage[]
+  checkerChecks      CheckerCheck[]
+  auditLogs          AuditLog[]
+  settings           Setting[]
+
+  @@map("companies")
+}
+
+model Admin {
+  id                 String    @id @default(uuid()) @db.Uuid
+  // NULL sirf SUPER_ADMIN ke liye (PRD 5, Super Admin rule)
+  companyId          String?   @map("company_id") @db.Uuid
+  email              String    @unique @db.VarChar(254)
+  passwordHash       String    @map("password_hash")
+  role               AdminRole
+  mfaSecretEncrypted String?   @map("mfa_secret_encrypted")
+  failedLoginCount   Int       @default(0) @map("failed_login_count")
+  lockedUntil        DateTime? @map("locked_until")
+  lastLoginAt        DateTime? @map("last_login_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+
+  company   Company?  @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  sessions  Session[]
+  auditLogs AuditLog[]
+
+  @@index([companyId])
+  @@map("admins")
+}
+
+model Session {
+  id               String    @id @default(uuid()) @db.Uuid
+  adminId          String    @map("admin_id") @db.Uuid
+  refreshTokenHash String    @unique @map("refresh_token_hash")
+  familyId         String    @map("family_id") @db.Uuid
+  expiresAt        DateTime  @map("expires_at")
+  revokedAt        DateTime? @map("revoked_at")
+  replacedById     String?   @map("replaced_by_id") @db.Uuid
+  ip               String?   @db.VarChar(64)
+  userAgent        String?   @map("user_agent") @db.VarChar(512)
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  admin Admin @relation(fields: [adminId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([adminId])
+  @@map("sessions")
+}
+
+model Laptop {
+  id         String       @id @default(uuid()) @db.Uuid
+  companyId  String       @map("company_id") @db.Uuid
+  name       String       @db.VarChar(120)
+  agentLabel String       @map("agent_label") @db.VarChar(120)
+  tokenHash  String       @unique @map("token_hash")
+  status     LaptopStatus @default(ACTIVE)
+  watchlist  Boolean      @default(false)
+  agentVersion String?    @map("agent_version") @db.VarChar(32)
+  lastSeenAt DateTime?    @map("last_seen_at")
+  createdAt  DateTime     @default(now()) @map("created_at")
+  revokedAt  DateTime?    @map("revoked_at")
+
+  company       Company        @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  events        Event[]
+  screenshots   Screenshot[]
+  detections    Detection[]
+  alerts        Alert[]
+  evidencePacks EvidencePack[]
+
+  @@index([companyId, status])
+  @@map("laptops")
+}
+
+model ConnectCode {
+  id        String    @id @default(uuid()) @db.Uuid
+  companyId String    @map("company_id") @db.Uuid
+  codeHash  String    @unique @map("code_hash")
+  laptopName String   @map("laptop_name") @db.VarChar(120)
+  agentLabel String   @map("agent_label") @db.VarChar(120)
+  expiresAt DateTime  @map("expires_at")
+  usedAt    DateTime? @map("used_at")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId])
+  @@map("connect_codes")
+}
+
+model Event {
+  id          String    @id @default(uuid()) @db.Uuid
+  companyId   String    @map("company_id") @db.Uuid
+  laptopId    String    @map("laptop_id") @db.Uuid
+  type        String    @db.VarChar(32)
+  appName     String?   @map("app_name") @db.VarChar(200)
+  windowTitle String?   @map("window_title") @db.VarChar(500)
+  domain      String?   @db.VarChar(253)
+  startedAt   DateTime  @map("started_at")
+  endedAt     DateTime? @map("ended_at")
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  laptop  Laptop  @relation(fields: [laptopId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, laptopId, startedAt])
+  @@map("events")
+}
+
+model Screenshot {
+  id               String            @id @default(uuid()) @db.Uuid
+  companyId        String            @map("company_id") @db.Uuid
+  laptopId         String            @map("laptop_id") @db.Uuid
+  // Server-generated key. Quarantine key processing ke baad null; masked key evidence bucket mein.
+  quarantineKey    String?           @map("quarantine_key")
+  storageKey       String?           @map("storage_key")
+  trigger          ScreenshotTrigger
+  capturedAt       DateTime          @map("captured_at")
+  isPayment        Boolean           @default(false) @map("is_payment")
+  ocrTextMasked    String?           @map("ocr_text_masked")
+  processingStatus ScreenshotStatus  @default(PENDING) @map("processing_status")
+  createdAt        DateTime          @default(now()) @map("created_at")
+
+  company    Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  laptop     Laptop      @relation(fields: [laptopId], references: [id], onDelete: Cascade)
+  detections Detection[]
+
+  @@index([companyId, laptopId, capturedAt])
+  @@index([capturedAt])
+  @@map("screenshots")
+}
+
+model OfficialAccount {
+  id               String      @id @default(uuid()) @db.Uuid
+  companyId        String      @map("company_id") @db.Uuid
+  label            String      @db.VarChar(120)
+  type             AccountType
+  providerName     String?     @map("provider_name") @db.VarChar(120)
+  accountHmac      String      @map("account_hmac")
+  accountLast4     String      @map("account_last4") @db.VarChar(4)
+  accountEncrypted String      @map("account_encrypted")
+  isActive         Boolean     @default(true) @map("is_active")
+  validUntil       DateTime?   @map("valid_until")
+  createdById      String      @map("created_by") @db.Uuid
+  createdAt        DateTime    @default(now()) @map("created_at")
+  deactivatedById  String?     @map("deactivated_by") @db.Uuid
+  deactivatedAt    DateTime?   @map("deactivated_at")
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, accountHmac])
+  @@map("official_accounts")
+}
+
+model Detection {
+  id            String   @id @default(uuid()) @db.Uuid
+  companyId     String   @map("company_id") @db.Uuid
+  laptopId      String?  @map("laptop_id") @db.Uuid
+  screenshotId  String?  @map("screenshot_id") @db.Uuid
+  chatMessageId String?  @map("chat_message_id") @db.Uuid
+  detectedLast4 String   @map("detected_last4") @db.VarChar(4)
+  detectedHmac  String   @map("detected_hmac")
+  kind          String   @db.VarChar(32)
+  matched       Boolean
+  confidence    Float
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  company     Company      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  laptop      Laptop?      @relation(fields: [laptopId], references: [id], onDelete: Cascade)
+  screenshot  Screenshot?  @relation(fields: [screenshotId], references: [id], onDelete: SetNull)
+  chatMessage ChatMessage? @relation(fields: [chatMessageId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, detectedHmac, createdAt])
+  @@map("detections")
+}
+
+model Alert {
+  id          String        @id @default(uuid()) @db.Uuid
+  companyId   String        @map("company_id") @db.Uuid
+  laptopId    String?       @map("laptop_id") @db.Uuid
+  type        AlertType
+  severity    AlertSeverity
+  message     String        @db.VarChar(500)
+  dedupeKey   String?       @map("dedupe_key") @db.VarChar(200)
+  confidence  Float?
+  seenAt      DateTime?     @map("seen_at")
+  resolvedOk  Boolean       @default(false) @map("resolved_ok")
+  createdAt   DateTime      @default(now()) @map("created_at")
+
+  company       Company             @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  laptop        Laptop?             @relation(fields: [laptopId], references: [id], onDelete: SetNull)
+  notifications AlertNotification[]
+  evidencePacks EvidencePack[]
+
+  @@index([companyId, createdAt])
+  @@index([companyId, dedupeKey, createdAt])
+  @@map("alerts")
+}
+
+model AlertNotification {
+  id        String             @id @default(uuid()) @db.Uuid
+  companyId String             @map("company_id") @db.Uuid
+  alertId   String             @map("alert_id") @db.Uuid
+  channel   String             @default("email") @db.VarChar(16)
+  recipient String             @db.VarChar(254)
+  status    NotificationStatus @default(QUEUED)
+  sentAt    DateTime?          @map("sent_at")
+  error     String?            @db.VarChar(300)
+  createdAt DateTime           @default(now()) @map("created_at")
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  alert   Alert   @relation(fields: [alertId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, createdAt])
+  @@index([createdAt])
+  @@map("alert_notifications")
+}
+
+model EvidencePack {
+  id          String   @id @default(uuid()) @db.Uuid
+  companyId   String   @map("company_id") @db.Uuid
+  laptopId    String?  @map("laptop_id") @db.Uuid
+  alertId     String?  @map("alert_id") @db.Uuid
+  storageKey  String?  @map("storage_key")
+  createdById String   @map("created_by") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  laptop  Laptop? @relation(fields: [laptopId], references: [id], onDelete: SetNull)
+  alert   Alert?  @relation(fields: [alertId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, createdAt])
+  @@map("evidence_packs")
+}
+
+model ConnectedAccount {
+  id              String    @id @default(uuid()) @db.Uuid
+  companyId       String    @map("company_id") @db.Uuid
+  provider        String    @db.VarChar(16)
+  tokensEncrypted String    @map("tokens_encrypted")
+  status          String    @db.VarChar(16)
+  lastSyncAt      DateTime? @map("last_sync_at")
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, provider])
+  @@map("connected_accounts")
+}
+
+model ChatMessage {
+  id         String   @id @default(uuid()) @db.Uuid
+  companyId  String   @map("company_id") @db.Uuid
+  provider   String   @db.VarChar(16)
+  channel    String   @db.VarChar(200)
+  sender     String   @db.VarChar(200)
+  textMasked String   @map("text_masked")
+  sentAt     DateTime @map("sent_at")
+  flagged    Boolean  @default(false)
+
+  company    Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  detections Detection[]
+
+  @@index([companyId, sentAt])
+  @@map("chat_messages")
+}
+
+model CheckerCheck {
+  id           String   @id @default(uuid()) @db.Uuid
+  companyId    String   @map("company_id") @db.Uuid
+  checkedHmac  String   @map("checked_hmac")
+  checkedLast4 String   @map("checked_last4") @db.VarChar(4)
+  matched      Boolean
+  ipHash       String   @map("ip_hash")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@index([companyId, createdAt])
+  @@map("checker_checks")
+}
+
+model AuditLog {
+  id           String   @id @default(uuid()) @db.Uuid
+  // NULL = platform-level (Super Admin ya nakam login jahan company maloom nahi)
+  companyId    String?  @map("company_id") @db.Uuid
+  actorAdminId String?  @map("actor_admin_id") @db.Uuid
+  action       String   @db.VarChar(64)
+  targetType   String?  @map("target_type") @db.VarChar(32)
+  targetId     String?  @map("target_id") @db.VarChar(64)
+  meta         Json?
+  ip           String?  @db.VarChar(64)
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  company Company? @relation(fields: [companyId], references: [id], onDelete: Restrict)
+  actor   Admin?   @relation(fields: [actorAdminId], references: [id], onDelete: SetNull)
+
+  @@index([companyId, createdAt])
+  @@index([action, createdAt])
+  @@map("audit_logs")
+}
+
+model Setting {
+  companyId String @map("company_id") @db.Uuid
+  key       String @db.VarChar(64)
+  value     Json
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+
+  @@id([companyId, key])
+  @@map("settings")
+}
+
+// Rate limiting (login, checker, agent, evidence) — Postgres-backed, serverless-safe
+model RateLimit {
+  key       String   @id @db.VarChar(200)
+  count     Int
+  windowEnd DateTime @map("window_end")
+
+  @@index([windowEnd])
+  @@map("rate_limits")
+}

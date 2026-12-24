@@ -1,0 +1,31 @@
+# Secrets — kabhi commit nahi (PRD 7.1 #3, 7.4 #25)
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.rar
+*.zip
+
+# Node / Next
+node_modules/
+.next/
+out/
+build/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+web/src/generated/
+
+# Python agent
+agent/.venv/
+agent/build/
+agent/dist/
+agent/**/__pycache__/
+*.spec.bak
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json

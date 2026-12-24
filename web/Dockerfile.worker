@@ -1,0 +1,21 @@
+FROM node:22-slim
+
+WORKDIR /app
+
+# Non-root user for worker hardening (PRD 7.4 #30c)
+RUN groupadd -r ogworker && useradd -r -g ogworker ogworker
+
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev
+
+COPY prisma ./prisma
+COPY prisma.config.ts ./
+RUN npx prisma generate
+
+COPY tsconfig.json ./
+COPY src ./src
+
+RUN chown -R ogworker:ogworker /app
+USER ogworker
+
+CMD ["npx", "tsx", "--conditions=react-server", "src/worker/index.ts"]
